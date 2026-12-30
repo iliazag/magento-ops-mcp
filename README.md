@@ -4,6 +4,8 @@ Ask Claude about your Magento 2 or Adobe Commerce store: "Which orders are on ho
 
 This is an [MCP](https://modelcontextprotocol.io) server that talks to the store through Magento's REST API. It installs nothing in Magento, only ever reads, and masks customers' contact details.
 
+<img src="docs/demo.gif" width="600" alt="Claude Desktop answering which Magento orders are on hold, which pending orders are over a week old, and what is low on stock">
+
 > Early version. It has three tools so far. Sales reports, catalog checks and customer search come next.
 
 ## Tools
