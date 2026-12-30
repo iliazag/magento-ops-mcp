@@ -17,6 +17,20 @@ export interface Address {
   telephone?: string;
 }
 
+export interface Website {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface StoreView {
+  id: number;
+  code: string;
+  name: string;
+  website_id: number;
+  is_active: number;
+}
+
 export interface OrderItem {
   item_id: number;
   parent_item_id?: number;
@@ -49,6 +63,9 @@ export interface Order {
   store_name?: string;
   order_currency_code: string;
   grand_total: number;
+  base_currency_code: string;
+  base_grand_total: number;
+  base_total_refunded?: number;
   subtotal?: number;
   shipping_amount?: number;
   tax_amount?: number;
@@ -76,12 +93,49 @@ export interface Shipment {
   tracks?: { carrier_code?: string; title?: string; track_number?: string }[];
 }
 
+export interface CreditMemo {
+  increment_id: string;
+  order_id: number;
+  created_at: string;
+  grand_total: number;
+  order_currency_code: string;
+  base_grand_total: number;
+  base_currency_code: string;
+  adjustment?: number;
+  items?: { sku: string; name: string; qty: number; order_item_id: number; row_total?: number }[];
+  comments?: { comment?: string | null }[];
+}
+
+export interface Customer {
+  id: number;
+  email: string;
+  firstname: string;
+  lastname: string;
+  group_id: number;
+  website_id: number;
+  created_at: string;
+  created_in?: string;
+  addresses?: { city?: string; country_id?: string; telephone?: string; default_billing?: boolean }[];
+}
+
 export interface Product {
   id: number;
   sku: string;
   name: string;
   /** 1 is enabled, 2 is disabled. */
   status: number;
+}
+
+export interface ProductDetail extends Product {
+  type_id: string;
+  visibility: number;
+  /** Missing on products without a price of their own, such as grouped ones. */
+  price?: number;
+  created_at: string;
+  updated_at: string;
+  media_gallery_entries?: { label?: string | null; file: string; disabled: boolean; types: string[] }[];
+  custom_attributes?: { attribute_code: string; value: string | string[] }[];
+  extension_attributes?: { website_ids?: number[]; configurable_product_links?: number[] };
 }
 
 export interface SourceItem {

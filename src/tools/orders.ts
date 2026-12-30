@@ -1,9 +1,10 @@
 import * as z from 'zod';
+import { addDays, parseMagentoTime, startOfDay, toMagentoTime } from '../lib/dates.js';
 import { compact, money, page, plainName, plural, toIso } from '../lib/format.js';
 import { MagentoError } from '../magento/client.js';
 import { SearchCriteria } from '../magento/search.js';
 import type { Address, Order, SearchResults, Shipment } from '../magento/types.js';
-import { pageInput, pageOutput, READ_ONLY, result, type ToolContext } from './shared.js';
+import { dayInput, pageInput, pageOutput, READ_ONLY, result, type ToolContext } from './shared.js';
 
 const LIST_FIELDS =
   'items[entity_id,increment_id,status,created_at,updated_at,grand_total,order_currency_code,total_qty_ordered,' +
@@ -36,11 +37,9 @@ const addressOutput = z
   })
   .partial();
 
-const day = z.iso.date();
-
-function nextDay(date: string): string {
-  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
-}
+/** Statuses in which somebody still has to act. Finished orders cannot be stuck. */
+const OPEN_STATUSES = ['pending', 'pending_payment', 'payment_review', 'fraud', 'processing', 'holded'];
+const DAY_MS = 86_400_000;
 
 export function customerName(order: Order): string | undefined {
   // Guest orders carry the name on the billing address only.
@@ -49,7 +48,7 @@ export function customerName(order: Order): string | undefined {
   return [first, last].filter(Boolean).join(' ') || undefined;
 }
 
-export function registerOrderTools({ server, magento, redact }: ToolContext): void {
+export function registerOrderTools({ server, config, magento, redact, scope }: ToolContext): void {
   const summarize = (o: Order) =>
     compact({
       order_number: o.increment_id,
@@ -70,7 +69,8 @@ export function registerOrderTools({ server, magento, redact }: ToolContext): vo
       title: 'Search orders',
       description:
         'Find orders by status, date, customer email or order number, newest first. All filters are optional and combine with AND. ' +
-        'Dates are whole days in UTC. Use get_order for the items, payment, shipments and comments of one order.',
+        `Dates are whole days in the ${config.timeZone} time zone. ` +
+        'Use get_order for the items, payment, shipments and comments of one order.',
       inputSchema: z.object({
         status: z
           .array(z.string().min(1))
@@ -78,8 +78,8 @@ export function registerOrderTools({ server, magento, redact }: ToolContext): vo
           .max(20)
           .optional()
           .describe('Any of these status codes. Magento\'s defaults are pending, processing, complete, closed (refunded), canceled, holded (on hold), pending_payment, payment_review and fraud'),
-        created_from: day.optional().describe('First day to include, as YYYY-MM-DD'),
-        created_to: day.optional().describe('Last day to include, as YYYY-MM-DD'),
+        created_from: dayInput.optional().describe('First day to include, as YYYY-MM-DD'),
+        created_to: dayInput.optional().describe('Last day to include, as YYYY-MM-DD'),
         customer_email: z.string().min(1).optional().describe('Exact email address'),
         order_number: z.string().min(1).optional().describe('The number customers see, such as 000000123'),
         page: pageInput,
@@ -93,13 +93,14 @@ export function registerOrderTools({ server, magento, redact }: ToolContext): vo
         throw new Error('created_from must not be later than created_to.');
       }
       const criteria = new SearchCriteria()
+        .where(...(await scope.byStore()))
         .where(...(input.status ?? []).map((value) => ({ field: 'status', value })))
         .orderBy('created_at', 'DESC')
         .orderBy('entity_id', 'DESC')
         .paginate(input.page, input.page_size)
         .fields(LIST_FIELDS);
-      if (input.created_from) criteria.where({ field: 'created_at', value: `${input.created_from} 00:00:00`, condition: 'gteq' });
-      if (input.created_to) criteria.where({ field: 'created_at', value: `${nextDay(input.created_to)} 00:00:00`, condition: 'lt' });
+      if (input.created_from) criteria.where({ field: 'created_at', value: startOfDay(input.created_from, config.timeZone), condition: 'gteq' });
+      if (input.created_to) criteria.where({ field: 'created_at', value: startOfDay(addDays(input.created_to, 1), config.timeZone), condition: 'lt' });
       if (input.customer_email) criteria.where({ field: 'customer_email', value: input.customer_email });
       if (input.order_number) criteria.where({ field: 'increment_id', value: input.order_number });
 
@@ -113,6 +114,51 @@ export function registerOrderTools({ server, magento, redact }: ToolContext): vo
         (o) => `#${o.order_number} | ${o.status} | ${o.created_at.slice(0, 10)} | ${o.customer_name ?? 'no name'} | ${money(o.grand_total, o.currency)}`,
       );
       const head = `${plural(paging.total, 'order')} found.${orders.length < paging.total ? ` Showing ${orders.length} on page ${paging.page}.` : ''}`;
+      return result([head, ...lines].join('\n'), { orders, ...paging });
+    },
+  );
+
+  server.registerTool(
+    'find_stuck_orders',
+    {
+      title: 'Find stuck orders',
+      description:
+        'Find open orders that nobody has touched for a number of days, longest wait first. By default this looks at pending, payment, processing ' +
+        'and on-hold orders. Magento does not record when an order entered its status, so the wait is counted from its last update.',
+      inputSchema: z.object({
+        days: z.number().int().min(1).max(365).default(7).describe('Minimum number of days since the last update'),
+        status: z.array(z.string().min(1)).min(1).max(20).default(OPEN_STATUSES).describe('Status codes to look at, including any custom ones'),
+        page: pageInput,
+        page_size: z.number().int().min(1).max(50).default(20),
+      }),
+      outputSchema: z.object({
+        orders: z.array(orderSummary.extend({ days_waiting: z.number().describe('Full days since the last update') })),
+        ...pageOutput,
+      }),
+      annotations: READ_ONLY,
+    },
+    async ({ days, status, page: pageNumber, page_size }) => {
+      const now = Date.now();
+      const criteria = new SearchCriteria()
+        .where(...(await scope.byStore()))
+        .where(...status.map((value) => ({ field: 'status', value })))
+        .where({ field: 'updated_at', value: toMagentoTime(new Date(now - days * DAY_MS)), condition: 'lteq' })
+        .orderBy('updated_at')
+        .orderBy('entity_id')
+        .paginate(pageNumber, page_size)
+        .fields(LIST_FIELDS);
+      const found = await magento.get<SearchResults<Order>>('orders', criteria.toParams());
+      const paging = page(found.total_count, pageNumber, page_size);
+      const pastEnd = (pageNumber - 1) * page_size >= found.total_count;
+      const orders = (pastEnd ? [] : (found.items ?? [])).map((o) => ({
+        ...summarize(o),
+        days_waiting: Math.floor((now - parseMagentoTime(o.updated_at).getTime()) / DAY_MS),
+      }));
+
+      const lines = orders.map(
+        (o) => `#${o.order_number} | ${o.status} | ${plural(o.days_waiting, 'day')} | ${o.customer_name ?? 'no name'} | ${money(o.grand_total, o.currency)}`,
+      );
+      const head = `${plural(paging.total, 'open order')} without an update for ${plural(days, 'day')} or more.${orders.length < paging.total ? ` Showing ${orders.length} on page ${paging.page}.` : ''}`;
       return result([head, ...lines].join('\n'), { orders, ...paging });
     },
   );

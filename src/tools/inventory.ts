@@ -13,9 +13,9 @@ const RESERVED_MARGIN = 20;
 const PAGE_SIZE = 200;
 const MAX_PAGES = 5;
 const PRODUCTS_PER_REQUEST = 20;
+export const ENABLED = 1;
 /** Configurable, bundle and grouped products have stock records but no quantity of their own. */
-const ENABLED = 1;
-const STOCKED_TYPES = 'simple,virtual,downloadable';
+export const STOCKED_TYPES = 'simple,virtual,downloadable';
 
 interface StockLevel {
   product: Product;
@@ -35,9 +35,11 @@ interface Scan {
 interface ScanOptions {
   threshold: number;
   includeDisabled: boolean;
+  /** Extra filter for the products, such as the website they are sold on. */
+  only?: Filter[];
 }
 
-export function registerInventoryTools({ server, magento, config }: ToolContext): void {
+export function registerInventoryTools({ server, magento, config, scope }: ToolContext): void {
   server.registerTool(
     'low_stock',
     {
@@ -48,7 +50,7 @@ export function registerInventoryTools({ server, magento, config }: ToolContext)
         'Products that do not track stock are left out.',
       inputSchema: z.object({
         threshold: z.number().min(0).max(1_000_000).default(5).describe('Include products with this quantity or less'),
-        website_code: z.string().regex(/^\w+$/).optional().describe('Website whose stock to check. Defaults to the configured website'),
+        website_code: z.string().regex(/^\w+$/).optional().describe('Website whose stock to check. Defaults to the website of the selected store'),
         include_disabled: z.boolean().default(false).describe('Also list products that are disabled in the catalog'),
         limit: z.number().int().min(1).max(100).default(25),
       }),
@@ -71,7 +73,13 @@ export function registerInventoryTools({ server, magento, config }: ToolContext)
       annotations: READ_ONLY,
     },
     async ({ threshold, website_code, include_disabled, limit }) => {
-      const scan = await scanStock(magento, website_code ?? config.websiteCode, { threshold, includeDisabled: include_disabled });
+      const store = await scope.current();
+      const scan = await scanStock(magento, website_code ?? store?.websiteCode ?? config.websiteCode, {
+        threshold,
+        includeDisabled: include_disabled,
+        // An explicit website may differ from the selected store's, so its products are not filtered.
+        ...(!website_code && { only: await scope.byWebsite() }),
+      });
       const matches = scan.levels
         .map(({ product, quantity, physical }) =>
           compact({
@@ -104,7 +112,7 @@ export function registerInventoryTools({ server, magento, config }: ToolContext)
   );
 }
 
-async function scanStock(magento: MagentoClient, website: string, options: ScanOptions): Promise<Scan> {
+export async function scanStock(magento: MagentoClient, website: string, options: ScanOptions): Promise<Scan> {
   let stockId: number;
   try {
     ({ stock_id: stockId } = await magento.get<{ stock_id: number }>(`inventory/stock-resolver/website/${website}`));
@@ -195,7 +203,7 @@ async function fetchStockedProducts(
   magento: MagentoClient,
   field: 'sku' | 'entity_id',
   values: (string | number)[],
-  { includeDisabled }: ScanOptions,
+  { includeDisabled, only = [] }: ScanOptions,
 ): Promise<Product[]> {
   const requests: Promise<SearchResults<Product>>[] = [];
   for (let i = 0; i < values.length; i += PRODUCTS_PER_REQUEST) {
@@ -203,6 +211,7 @@ async function fetchStockedProducts(
     const filters: Filter[] = values.slice(i, i + PRODUCTS_PER_REQUEST).map((value) => ({ field, value }));
     const criteria = new SearchCriteria()
       .where(...filters)
+      .where(...only)
       .where({ field: 'type_id', value: STOCKED_TYPES, condition: 'in' })
       .paginate(1, PRODUCTS_PER_REQUEST)
       .fields('items[id,sku,name,status],total_count');

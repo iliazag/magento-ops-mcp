@@ -1,0 +1,32 @@
+{
+ "items": [
+  {
+   "id": 1,
+   "sku": "24-MB01",
+   "name": "Joust Duffle Bag",
+   "price": 34,
+   "status": 1,
+   "visibility": 4,
+   "type_id": "simple"
+  },
+  {
+   "id": 6,
+   "sku": "24-MB02",
+   "name": "Fusion Backpack",
+   "price": 59,
+   "status": 1,
+   "visibility": 4,
+   "type_id": "simple"
+  },
+  {
+   "id": 3,
+   "sku": "24-MB03",
+   "name": "Crown Summit Backpack",
+   "price": 38,
+   "status": 1,
+   "visibility": 4,
+   "type_id": "simple"
+  }
+ ],
+ "total_count": 6
+}

@@ -11,6 +11,9 @@ const RESOURCES = [
     'Magento_Sales::sales', 'Magento_Sales::sales_operation', 'Magento_Sales::sales_order',
     'Magento_Sales::actions', 'Magento_Sales::actions_view',      // orders
     'Magento_Sales::shipment',                                   // shipments and tracking
+    'Magento_Sales::sales_creditmemo',                           // refunds
+    'Magento_Customer::customer',                                // customers
+    'Magento_Backend::stores', 'Magento_Backend::stores_settings', 'Magento_Backend::store', // websites and store views
     'Magento_Catalog::catalog', 'Magento_Catalog::catalog_inventory', 'Magento_Catalog::products', // products, legacy stock
     'Magento_InventoryApi::inventory', 'Magento_InventoryApi::source', // sources
     'Magento_InventorySalesApi::stock',                          // salable quantity

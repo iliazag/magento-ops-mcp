@@ -28,6 +28,6 @@ RUN git clone -q --depth 1 -b "$MAGENTO_VERSION" https://github.com/magento/mage
 
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --prefer-dist
 
-COPY entrypoint.sh create-integration.php seed-orders.php /opt/teststore/
+COPY entrypoint.sh create-integration.php seed-orders.php seed-catalog.php /opt/teststore/
 EXPOSE 8080
 CMD ["bash", "/opt/teststore/entrypoint.sh"]

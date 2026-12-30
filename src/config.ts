@@ -14,6 +14,10 @@ const schema = z
     MAGENTO_CONSUMER_SECRET: z.string().min(1).optional(),
     MAGENTO_STORE_CODE: z.string().regex(/^[a-z]\w*$/i).default('all'),
     MAGENTO_WEBSITE_CODE: z.string().regex(/^[a-z]\w*$/i).default('base'),
+    MAGENTO_TIMEZONE: z
+      .string()
+      .default('UTC')
+      .refine(isTimeZone, 'must be a time zone name such as America/Chicago'),
     MAGENTO_SHOW_PII: bool,
   })
   .refine(
@@ -23,6 +27,15 @@ const schema = z
     },
     'For OAuth, set MAGENTO_ACCESS_TOKEN_SECRET, MAGENTO_CONSUMER_KEY and MAGENTO_CONSUMER_SECRET together',
   );
+
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export interface OAuthSecrets {
   consumerKey: string;
@@ -35,8 +48,11 @@ export interface Config {
   accessToken: string;
   /** When set, requests are signed with OAuth 1.0. Otherwise the access token is sent as a bearer token. */
   oauth?: OAuthSecrets;
+  /** Store view to start with, or `all`. The set_store tool can change it during a session. */
   storeCode: string;
   websiteCode: string;
+  /** Days in filters and reports start at midnight in this time zone. */
+  timeZone: string;
   showPii: boolean;
 }
 
@@ -62,6 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }),
     storeCode: e.MAGENTO_STORE_CODE,
     websiteCode: e.MAGENTO_WEBSITE_CODE,
+    timeZone: e.MAGENTO_TIMEZONE,
     showPii: e.MAGENTO_SHOW_PII,
   };
 }

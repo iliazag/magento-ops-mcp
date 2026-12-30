@@ -1,0 +1,20 @@
+[
+ {
+  "id": 0,
+  "code": "admin",
+  "name": "Admin",
+  "default_group_id": 0
+ },
+ {
+  "id": 1,
+  "code": "base",
+  "name": "Main Website",
+  "default_group_id": 1
+ },
+ {
+  "id": 2,
+  "code": "outlet",
+  "name": "Outlet",
+  "default_group_id": 2
+ }
+]

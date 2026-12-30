@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "created_at": "2026-11-27 00:31:43",
+   "customer_email": "grace.kim@example.com",
+   "customer_firstname": "Grace",
+   "customer_lastname": "Kim",
+   "entity_id": 17,
+   "grand_total": 228.8,
+   "increment_id": "000000017",
+   "order_currency_code": "USD",
+   "status": "processing",
+   "total_item_count": 3,
+   "updated_at": "2026-11-27 00:31:43"
+  },
+  {
+   "created_at": "2026-12-06 05:44:06",
+   "customer_email": "finn.gallagher@example.com",
+   "customer_firstname": "Finn",
+   "customer_lastname": "Gallagher",
+   "entity_id": 8,
+   "grand_total": 82,
+   "increment_id": "000000008",
+   "order_currency_code": "USD",
+   "status": "pending",
+   "total_item_count": 1,
+   "updated_at": "2026-12-06 05:44:06"
+  },
+  {
+   "created_at": "2026-12-11 01:42:36",
+   "customer_email": "finn.gallagher@example.com",
+   "customer_firstname": "Finn",
+   "customer_lastname": "Gallagher",
+   "entity_id": 16,
+   "grand_total": 196.2,
+   "increment_id": "000000016",
+   "order_currency_code": "USD",
+   "status": "processing",
+   "total_item_count": 2,
+   "updated_at": "2026-12-11 01:42:36"
+  }
+ ],
+ "total_count": 16
+}

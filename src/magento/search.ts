@@ -49,14 +49,14 @@ export class SearchCriteria {
 
   toParams(): URLSearchParams {
     const p = new URLSearchParams();
-    this.groups.forEach((group, g) =>
-      group.forEach((f, i) => {
+    for (const [g, group] of this.groups.entries()) {
+      for (const [i, f] of group.entries()) {
         const key = `searchCriteria[filter_groups][${g}][filters][${FIRST_FILTER + i}]`;
         p.set(`${key}[field]`, f.field);
         p.set(`${key}[value]`, String(f.value));
         p.set(`${key}[condition_type]`, f.condition ?? 'eq');
-      }),
-    );
+      }
+    }
     this.sorts.forEach((s, i) => {
       p.set(`searchCriteria[sortOrders][${i}][field]`, s.field);
       p.set(`searchCriteria[sortOrders][${i}][direction]`, s.direction);

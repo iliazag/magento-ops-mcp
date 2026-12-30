@@ -103,4 +103,9 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...env, MAGENTO_CONSUMER_KEY: 'k3y' })).toThrow(/together/);
     expect(() => loadConfig({ ...env, MAGENTO_CONSUMER_KEY: 'k3y' })).not.toThrow(/k3y|t0ken/);
   });
+
+  it('refuses a time zone it does not know', () => {
+    expect(loadConfig({ ...env, MAGENTO_TIMEZONE: 'America/Chicago' }).timeZone).toBe('America/Chicago');
+    expect(() => loadConfig({ ...env, MAGENTO_TIMEZONE: 'Chicago' })).toThrow(/time zone name/);
+  });
 });

@@ -1,9 +1,13 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Config, OAuthSecrets } from '../config.js';
+import type { SearchCriteria } from './search.js';
+import type { SearchResults } from './types.js';
 
 const MAX_CONCURRENT = 4;
 const MAX_ATTEMPTS = 3;
 const TIMEOUT_MS = 30_000;
+/** Page size when a report needs every matching record. */
+const REPORT_PAGE_SIZE = 200;
 const RETRYABLE = new Set([429, 502, 503, 504]);
 
 export class MagentoError extends Error {
@@ -62,6 +66,8 @@ export interface ClientOptions {
  * and writing, so the read-only guarantee is enforced here as well as in the Integration's role.
  */
 export class MagentoClient {
+  /** Store view whose names and prices are returned, or `all` for the default values. */
+  storeCode: string;
   private active = 0;
   private waiting: (() => void)[] = [];
   private readonly fetch: typeof fetch;
@@ -71,12 +77,13 @@ export class MagentoClient {
     private readonly config: Config,
     options: ClientOptions = {},
   ) {
+    this.storeCode = config.storeCode;
     this.fetch = options.fetch ?? fetch;
     this.retryDelayMs = options.retryDelayMs ?? 500;
   }
 
   async get<T>(path: string, params?: URLSearchParams): Promise<T> {
-    const url = new URL(`${this.config.baseUrl}/rest/${this.config.storeCode}/V1/${path}`);
+    const url = new URL(`${this.config.baseUrl}/rest/${this.storeCode}/V1/${path}`);
     // OAuth signs %20, so spaces must not be sent as "+".
     if (params) url.search = params.toString().replaceAll('+', '%20');
     await this.acquire();
@@ -85,6 +92,18 @@ export class MagentoClient {
     } finally {
       this.release();
     }
+  }
+
+  /** Reads every match, for reports that add records up. Fails rather than return a total that is missing some. */
+  async getAll<T>(path: string, criteria: SearchCriteria, maxRecords: number): Promise<T[]> {
+    const read = (page: number) => this.get<SearchResults<T>>(path, criteria.paginate(page, REPORT_PAGE_SIZE).toParams());
+    const first = await read(1);
+    if (first.total_count > maxRecords) {
+      throw new Error(`${first.total_count} records match, and a report can add up at most ${maxRecords}. Choose a shorter period.`);
+    }
+    const pages = Math.ceil(first.total_count / REPORT_PAGE_SIZE);
+    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => read(i + 2)));
+    return [first, ...rest].flatMap((r) => r.items ?? []);
   }
 
   private async request<T>(url: URL): Promise<T> {

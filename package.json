@@ -11,10 +11,11 @@
     "dist"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "lint": "biome lint --error-on-warnings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dev": "tsx src/index.ts",
@@ -25,6 +26,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^22.20.8",
     "tsx": "^4.23.18",

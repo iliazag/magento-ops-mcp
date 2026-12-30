@@ -16,6 +16,7 @@ if [ ! -f /state/env.php ]; then
   php bin/magento indexer:reindex
   echo "== Creating sample orders"
   php -d memory_limit=2G /opt/teststore/seed-orders.php
+  php /opt/teststore/seed-catalog.php
   php bin/magento indexer:reindex -q || true
   mkdir -p /state && cp app/etc/env.php /state/env.php && cp app/etc/config.php /state/config.php
 else
