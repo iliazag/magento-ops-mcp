@@ -1,0 +1,39 @@
+{
+ "items": [
+  {
+   "created_at": "2026-12-28 23:41:37",
+   "customer_email": "ada.moreno@example.com",
+   "customer_firstname": "Ada",
+   "customer_lastname": "Moreno",
+   "entity_id": 3,
+   "grand_total": 171,
+   "increment_id": "000000003",
+   "order_currency_code": "USD",
+   "status": "pending",
+   "total_qty_ordered": 3,
+   "updated_at": "2026-12-28 23:41:37",
+   "billing_address": {
+    "firstname": "Ada",
+    "lastname": "Moreno"
+   }
+  },
+  {
+   "created_at": "2026-12-27 20:49:45",
+   "customer_email": "ben.okafor@example.com",
+   "customer_firstname": "Ben",
+   "customer_lastname": "Okafor",
+   "entity_id": 4,
+   "grand_total": 215.4,
+   "increment_id": "000000004",
+   "order_currency_code": "USD",
+   "status": "pending",
+   "total_qty_ordered": 5,
+   "updated_at": "2026-12-27 20:49:45",
+   "billing_address": {
+    "firstname": "Ben",
+    "lastname": "Okafor"
+   }
+  }
+ ],
+ "total_count": 6
+}
